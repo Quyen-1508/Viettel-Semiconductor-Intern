@@ -75,4 +75,4 @@ Quá trình phát triển và kiểm chứng RTL đang được tiếp tục the
 
 Repository này giới thiệu tổng quan đề tài, quy trình phát triển và kết quả thực hiện.
 
-Toàn bộ mã nguồn, chi tiết triển khai và dữ liệu kiểm thử tham chiếu được lưu trữ riêng trong thời gian thực hiện đồ án tốt nghiệp.
+Toàn bộ mã nguồn, chi tiết triển khai và dữ liệu kiểm thử tham chiếu được lưu trữ riêng trong thời gian thực hiện đồ án.
