@@ -1,94 +1,106 @@
 # ISAC RTL — CA-CFAR B1
 
-Đồng bộ C Fixed B1 integer: 288 range × 80 Doppler, k_cfar=32,
-e_cfar=2, margin=17. Range hợp lệ 17..270 (0-based).
-ACE UQ1.4 (5 bit, code 0..16), alpha UQ2.5 (7 bit, code 1..127).
-Một RAM đọc đồng bộ, một bộ tích lũy; không chia, không mean/threshold làm tròn.
+Thiết kế SystemVerilog của bộ phát hiện CA-CFAR trên bản đồ ACE Range–Doppler, đối chiếu với mô hình C Fixed-Point.
 
-## Module
-
-| Module | Chức năng |
+| Thông số | Giá trị |
 |---|---|
-| ace_Memory | RAM 23040 × 5, read-first, read_valid sau cạnh clock, chặn địa chỉ ngoài map |
-| cfar_CutScan | r (9 bit), d (7 bit), rd_idx (15 bit), cut_valid (mask và range hợp lệ), done; giữ địa chỉ khi không enable |
-| cfar_Control | FSM: IDLE → CHECK_CUT → READ_REQUEST → READ_WAIT → OUTPUT_CELL |
-| cfar_Sum | một sum_train 10 bit (tối đa 512); trừ mẫu cũ trước khi cộng mẫu mới |
-| cfar_Detect | ACE << 10 (15 bit) > alpha * sum_train (16 bit); strict > |
-| cfar_Top | kết nối 5 module; nạp dữ liệu, start, busy, done, output |
+| Kích thước bản đồ | 288 range × 80 Doppler (23040 cell) |
+| Cửa sổ | k_cfar = 32 training, e_cfar = 2 guard (tổng cả hai phía), margin = 17 |
+| Range hợp lệ | r = 17..270 (đếm từ 0) |
+| ACE | UQ1.4, 5 bit, code 0..16 |
+| alpha | UQ2.5, 7 bit, code 1..127 |
+| Tổng training | 10 bit, tối đa 512 |
+| So sánh | `(ACE << 10) > alpha * sum_train`, 16 bit, dấu `>` chặt |
 
-cfar_CutScan gộp rd_Counter và cfar_Valid, có clear_i để bắt đầu frame mới.
-Không có r_valid hay d_valid riêng, không thêm FSM.
-cfar_Control giữ nguyên, chỉ đổi tên rd_Idx thành rd_idx.
-Các testbench cũ đã cập nhật port và bit width.
-Không dùng lại file ModelSim work, .mpf, .bak, waveform, sơ đồ cũ vì
-chúng không còn phản ánh đầy đủ kiến trúc hiện tại.
+Không dùng phép chia, không làm tròn giá trị trung bình hay ngưỡng. Một RAM đọc đồng bộ và một bộ tích lũy.
 
-## Giao diện top và timing
+![Cửa sổ trượt CA-CFAR](cfar_sliding_window.png)
 
-- Reset đồng bộ active-low (rst_n_i=0 tại cạnh lên).
-- Khi busy_o=0 và start_i=0, nạp ACE đủ 23040 địa chỉ bằng wr_en_i.
-- alpha_i và d_mask_i là hệ số/mask của cả map, chốt ở cạnh nhận start_i.
-- start_i là xung một clock, không ghi RAM cùng clock start.
-- Khi busy_o=1, mọi ghi RAM và start đều bị bỏ qua.
-- detect_valid_o=1: đọc rd_idx_o và detect_o tại cạnh lên clock.
-  Mỗi địa chỉ xuất đúng một kết quả theo range trước Doppler, kể cả CUT invalid
-  (detect=0). Không có ready/backpressure; đầu nhận phải luôn sẵn sàng.
-- done_o giữ mức 1 sau khi nhận kết quả cuối, tự xóa khi start frame tiếp theo.
-  RAM không reset nội dung; cần nạp đầy đủ trước mỗi frame dữ liệu mới.
-- Giả định input vector đã kiểm tra hợp lệ ở host.
+## Kiến trúc
 
-CUT đầu mỗi Doppler active: 32 mẫu training + 1 mẫu CUT.
-CUT tiếp theo: 2 lần trừ, 2 lần cộng, 1 lần đọc CUT.
-RAM một cổng đọc, mỗi lần đọc gồm REQUEST và WAIT.
-Invalid CUT không đọc RAM. Chưa tối ưu throughput/resource hay synthesis.
-Cấu hình RTL cố định 32/2; không dùng nguyên thiết kế này cho 24/2 mà chưa sửa
-margin, địa chỉ, số mẫu, shift/multiply và kiểm thử.
+![Sơ đồ khối cfar_Top](Cfar_top_Interconnect/cfar_Top_block_diagram.png)
 
-## Test vector và chạy
+| Module | Chức năng | Sơ đồ |
+|---|---|---|
+| [ace_Memory](Ace_memory_RAM/ace_Memory.sv) | RAM 23040 × 5 bit, read-first, `rd_valid_o` sau một cạnh clock, chặn địa chỉ ngoài bản đồ | [flowchart](Ace_memory_RAM/ace_Memory_flowchart.png) |
+| [cfar_CutScan](Cfar_cutscan_Counter_Comparator/cfar_CutScan.sv) | Đếm r, d, rd_idx; tạo `cut_valid` (mask Doppler và range hợp lệ) và `done` | [flowchart](Cfar_cutscan_Counter_Comparator/cfar_CutScan_flowchart.png) |
+| [cfar_Control](Cfar_control_FSM/cfar_Control.sv) | FSM điều khiển và tạo địa chỉ đọc | [FSM](Cfar_control_FSM/cfar_Control_FSM.png), [clock](Cfar_control_FSM/cfar_Control_flowchart.png), [địa chỉ](Cfar_control_FSM/cfar_Control_address_flowchart.png) |
+| [cfar_Sum](Cfar_sum_Adder_Subtractor_Register/cfar_Sum.sv) | Cộng, trừ tổng training | [flowchart](Cfar_sum_Adder_Subtractor_Register/cfar_Sum_flowchart.png) |
+| [cfar_Detect](Cfar_detect_Multiplier_Comparator/cfar_Detect.sv) | Nhân và so sánh với ngưỡng (logic tổ hợp) | [flowchart](Cfar_detect_Multiplier_Comparator/cfar_Detect_flowchart.png) |
+| [cfar_Top](Cfar_top_Interconnect/cfar_Top.sv) | Kết nối năm module, chốt alpha và mask | [flowchart](Cfar_top_Interconnect/cfar_Top_flowchart.png) |
 
-`test_vectors/masked` và `test_vectors/edges` gồm input_fixed.txt,
-output_fixed.txt từ chính C Fixed mới nhất (UQ1.4/UQ2.5) cùng HEX cho RTL.
-Map trung gian HEX do oracle nguyên tính độc lập (verify_vectors.py --hex).
-Masked: dữ liệu Golden thật, alpha 125, Doppler bin 7 tắt (cột bị mask để 0).
-Edge fixture (alpha 80 = 2.5) chứa bằng ngưỡng, ±1 LSB, guard, training zero,
-ACE max, mask, và dữ liệu thay đổi; cả hai fixture đều đủ 23040 cell.
+## FSM và số clock
 
-ModelSim (mở thư mục ISAC_RTL, Transcript):
-```
-do run_all.do
-```
-hoặc shell:
+![FSM của cfar_Control](Cfar_control_FSM/cfar_Control_FSM.png)
+
+| Loại CUT | Số lần đọc RAM | Số clock |
+|---|---|---|
+| CUT hợp lệ đầu tiên của mỗi cột Doppler | 32 training + 1 CUT | 68 |
+| CUT hợp lệ tiếp theo | 2 trừ + 2 cộng + 1 CUT | 12 |
+| CUT không hợp lệ | 0 | 2 |
+
+Mỗi lần đọc gồm hai trạng thái READ_REQUEST và READ_WAIT.
+
+## Giao diện top
+
+- Reset đồng bộ, tích cực mức thấp (`rst_n_i = 0` tại cạnh lên).
+- Khi `busy_o = 0` và `start_i = 0`, host nạp đủ 23040 giá trị ACE bằng `wr_en_i`.
+- `alpha_i` và `d_mask_i` dùng cho cả bản đồ, được chốt tại cạnh nhận `start_i`.
+- `start_i` là xung một clock; không ghi RAM trong cùng clock đó.
+- Khi `busy_o = 1`, lệnh ghi RAM và `start_i` bị bỏ qua.
+- Khi `detect_valid_o = 1`, đầu nhận đọc `rd_idx_o` và `detect_o` tại cạnh lên. Mỗi cell xuất đúng một kết quả, range chạy trước Doppler, kể cả cell không hợp lệ (`detect_o = 0`). Không có ready/backpressure.
+- `done_o` giữ mức 1 sau kết quả cuối, tự xóa khi start frame tiếp theo.
+- Reset không xóa nội dung RAM; cần nạp đủ dữ liệu trước mỗi frame mới.
+- Giả định dữ liệu đầu vào đã được host kiểm tra hợp lệ.
+
+## Test vector
+
+`test_vectors/masked` và `test_vectors/edges` gồm `input_fixed.txt`, `output_fixed.txt` từ mô hình C Fixed và các file HEX cho RTL. Các bản đồ trung gian (`sum_train_map`, `cut_valid_map`) được tính độc lập bằng số nguyên. Mã nguồn C Fixed và script tạo vector không nằm trong repository này.
+
+| Bộ | alpha | Doppler bị tắt | Nội dung |
+|---|---|---|---|
+| masked | 125 (≈ 3.906) | bin 7 | Dữ liệu Golden từ mô phỏng |
+| edges | 80 (= 2.5) | 12 bin | Bằng ngưỡng, ±1 LSB, guard, training bằng 0, ACE lớn nhất, mask |
+
+## Cách chạy
+
+ModelSim, chạy trong thư mục `4. ISAC_RTL`:
+
 ```
 vsim -c -do run_all.do
-bash run_iverilog.sh
 ```
-Chọn lệnh phù hợp với simulator. Top testbench tự kiểm tra detect, địa chỉ,
-cut_valid và sum_train trên hai frame liên tiếp, không reset giữa hai frame.
-Các unit TB cho memory, cfar_CutScan, sum và detect.
 
-Python (không cần simulator):
+hoặc trong Transcript của ModelSim: `do run_all.do`. Chạy xong, gõ `quit -f` để thoát chế độ dòng lệnh.
+
+Kiểm tra lịch đọc RAM bằng Python (không cần simulator):
+
 ```
 python tests/check_schedule.py
 ```
 
-## Kết quả đã thực sự kiểm chứng
+Có thêm `run_iverilog.sh` cho Icarus Verilog (script này chưa được chạy kiểm chứng).
 
-- Golden từ C Fixed (GCC strict warnings) khớp oracle integer.
-- Python mô phỏng trình tự REQUEST/WAIT và cửa sổ:
-  masked: 23040 cell, 102542 RAM read, 251164 clock dự kiến, 69 hit;
-  edges: 23040 cell, 88264 RAM read, 222608 clock dự kiến, 752 hit.
-- Cả 46080 detect và các sum hợp lệ khớp Golden.
-- C Fixed khớp oracle integer trước khi ghi HEX (verify_vectors.py).
-- ModelSim ASE 2020.1, do run_all.do: 6 testbench PASS, 0 error, 0 warning.
-  Top masked 251164 clock, edges 222608 clock, bằng số Python dự kiến.
-- Chưa chạy Icarus/Verilator (run_iverilog.sh chỉ kiểm tra cú pháp).
-  Chưa có kết quả synthesis/timing.
+## Kết quả kiểm chứng
 
+ModelSim Intel FPGA Starter Edition 2020.1: 5 testbench PASS, 0 error, 0 warning.
 
-## Phiên bản đồng nhất cách trình bày
+| Testbench | Nội dung kiểm tra |
+|---|---|
+| ace_Memory_tb | Reset, ghi/đọc, read-first, địa chỉ ngoài bản đồ, mọi giá trị 5 bit |
+| cfar_CutScan_tb | Reset, giữ trạng thái, quét toàn bản đồ, clear, mask Doppler |
+| cfar_Sum_tb | Reset, tổng lớn nhất, trừ, cộng, clear |
+| cfar_Detect_tb | Các trường hợp biên và quét toàn bộ tổ hợp ACE, alpha, sum_train |
+| cfar_Top_tb | Hai frame liên tiếp không reset; so từng cell detect, địa chỉ, cut_valid, sum_train |
 
-Cách trình bày giữ như bản B1_updated: comment phân rõ tương ứng C Fixed,
-indent 2 spaces ở các module, khai báo kết nối DUT tường minh và đánh số test.
-Logic đã đổi theo UQ1.4/UQ2.5 (bit width, shift) và gộp cfar_CutScan,
-nên phép đối chiếu token với B1_updated không còn áp dụng.
-Golden Vector đã tạo lại theo C Fixed mới.
+| Bộ vector | Clock | Lần đọc RAM | Số cell phát hiện |
+|---|---|---|---|
+| masked | 251164 | 102542 | 69 |
+| edges | 222608 | 88264 | 752 |
+
+Số clock trên ModelSim trùng với mô hình Python.
+
+## Giới hạn
+
+- Cấu hình cố định k_cfar = 32, e_cfar = 2. Muốn đổi phải sửa margin, địa chỉ, số mẫu, phép dịch/nhân và kiểm thử lại.
+- Chưa tối ưu thông lượng và tài nguyên.
+- Chưa có kết quả synthesis và timing.

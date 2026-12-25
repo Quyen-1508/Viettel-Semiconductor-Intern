@@ -75,4 +75,4 @@ Quá trình phát triển và kiểm chứng RTL đang được tiếp tục the
 
 Repository này giới thiệu tổng quan đề tài, quy trình phát triển và kết quả thực hiện.
 
-Toàn bộ mã nguồn, chi tiết triển khai và dữ liệu kiểm thử tham chiếu được lưu trữ riêng trong thời gian thực hiện đồ án.
+Phần RTL CA-CFAR (mã nguồn SystemVerilog, testbench và test vector) nằm trong thư mục [4. ISAC_RTL](4.%20ISAC_RTL/). Mã nguồn MATLAB và C được lưu trữ riêng trong thời gian thực hiện đồ án.
