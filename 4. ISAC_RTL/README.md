@@ -39,17 +39,17 @@ Không dùng phép chia, không làm tròn giá trị trung bình hay ngưỡng.
 | CUT hợp lệ tiếp theo | 2 trừ + 2 cộng + 1 CUT | 12 |
 | CUT không hợp lệ | 0 | 2 |
 
-Mỗi lần đọc gồm hai trạng thái READ_REQUEST và READ_WAIT.
+Mỗi lần đọc gồm hai trạng thái READ và WAIT.
 
 ## Giao diện top
 
 - Reset đồng bộ, tích cực mức thấp (`rst_n_i = 0` tại cạnh lên).
-- Khi `busy_o = 0` và `start_i = 0`, host nạp đủ 23040 giá trị ACE bằng `wr_en_i`.
+- Khi `processing_o = 0` và `start_i = 0`, host nạp đủ 23040 giá trị ACE bằng `wr_en_i`.
 - `alpha_i` và `d_mask_i` dùng cho cả bản đồ, được chốt tại cạnh nhận `start_i`.
 - `start_i` là xung một clock; không ghi RAM trong cùng clock đó.
-- Khi `busy_o = 1`, lệnh ghi RAM và `start_i` bị bỏ qua.
+- Khi `processing_o = 1`, lệnh ghi RAM và `start_i` bị bỏ qua.
 - Khi `detect_valid_o = 1`, đầu nhận đọc `rd_idx_o` và `detect_o` tại cạnh lên. Mỗi cell xuất đúng một kết quả, range chạy trước Doppler, kể cả cell không hợp lệ (`detect_o = 0`). Không có ready/backpressure.
-- `done_o` giữ mức 1 sau kết quả cuối, tự xóa khi start frame tiếp theo.
+- `completed_o` giữ mức 1 sau kết quả cuối, tự xóa khi start frame tiếp theo.
 - Reset không xóa nội dung RAM; cần nạp đủ dữ liệu trước mỗi frame mới.
 - Giả định dữ liệu đầu vào đã được host kiểm tra hợp lệ.
 

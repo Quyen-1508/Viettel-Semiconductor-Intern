@@ -29,7 +29,7 @@ module cfar_CutScan (
   output logic [6:0]  d_o,
   output logic [14:0] rd_idx_o,
   output logic        cut_valid_o,
-  output logic        done_o
+  output logic        completed_o
 );
 
   localparam int nRange = 288;
@@ -42,11 +42,11 @@ module cfar_CutScan (
       r_o      <= '0;
       d_o      <= '0;
       rd_idx_o <= '0;
-      done_o   <= 1'b0;
+      completed_o   <= 1'b0;
     end
-    else if (enable_i && !done_o) begin
+    else if (enable_i && !completed_o) begin
       if (r_o == 9'd287 && d_o == 7'd79)
-        done_o <= 1'b1;
+        completed_o <= 1'b1;
       else begin
         rd_idx_o <= rd_idx_o + 1'b1;
         if (r_o == 9'd287) begin

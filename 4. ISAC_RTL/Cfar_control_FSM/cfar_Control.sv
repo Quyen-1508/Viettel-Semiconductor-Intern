@@ -24,7 +24,7 @@ module cfar_Control (
   input  logic        cut_valid_i,
   input  logic        rd_valid_i,
 
-  output logic        busy_o,
+  output logic        processing_o,
   output logic        rd_en_o,
   output logic [14:0] rd_addr_o,
   output logic        sum_clear_o,
@@ -34,28 +34,32 @@ module cfar_Control (
 );
 
   typedef enum logic [2:0] {
-    IDLE, CHECK_CUT, READ_REQUEST, READ_WAIT, OUTPUT_CELL
+    IDLE,
+    CHECK,
+    READ,
+    WAIT,
+    OUTPUT
   } state_t;
 
   state_t state;
   logic [5:0] sample_idx;
 
-  assign busy_o         = (state != IDLE);
-  assign output_valid_o = (state == OUTPUT_CELL);
-  assign rd_en_o        = (state == READ_REQUEST);
-  assign sum_clear_o    = (state == CHECK_CUT) && cut_valid_i && (r_i == 9'd17);
+  assign processing_o   = (state != IDLE);
+  assign output_valid_o = (state == OUTPUT);
+  assign rd_en_o        = (state == READ);
+  assign sum_clear_o    = (state == CHECK) && cut_valid_i && (r_i == 9'd17);
 
   // WAIT consumes the memory response only once.
-  assign sum_add_o = (state == READ_WAIT) && rd_valid_i &&
+  assign sum_add_o = (state == WAIT) && rd_valid_i &&
     ((r_i == 9'd17 && sample_idx < 6'd32) ||
     (r_i != 9'd17 && sample_idx >= 6'd2 && sample_idx < 6'd4));
-  assign sum_sub_o = (state == READ_WAIT) && rd_valid_i &&
+  assign sum_sub_o = (state == WAIT) && rd_valid_i &&
     (r_i != 9'd17 && sample_idx < 6'd2);
 
   // Address offsets exactly match the C Fixed sliding window.
   always_comb begin
     rd_addr_o = rd_idx_i;
-    if (state == READ_REQUEST) begin
+    if (state == READ) begin
       if (r_i == 9'd17) begin
         if (sample_idx < 6'd16)
           rd_addr_o = rd_idx_i - 15'd17 + {9'b0, sample_idx};
@@ -83,36 +87,36 @@ module cfar_Control (
       case (state)
         IDLE: begin
           if (start_i)
-            state <= CHECK_CUT;
+            state <= CHECK;
         end
 
-        CHECK_CUT: begin
+        CHECK: begin
           sample_idx <= '0;
           if (cut_valid_i)
-            state <= READ_REQUEST;
+            state <= READ;
           else
-            state <= OUTPUT_CELL;
+            state <= OUTPUT;
         end
 
-        READ_REQUEST: state <= READ_WAIT;
+        READ: state <= WAIT;
 
-        READ_WAIT: begin
+        WAIT: begin
           if (rd_valid_i) begin
             if ((r_i == 9'd17 && sample_idx == 6'd32) ||
               (r_i != 9'd17 && sample_idx == 6'd4))
-              state <= OUTPUT_CELL;
+              state <= OUTPUT;
             else begin
               sample_idx <= sample_idx + 1'b1;
-              state <= READ_REQUEST;
+              state <= READ;
             end
           end
         end
 
-        OUTPUT_CELL: begin
+        OUTPUT: begin
           if (rd_idx_i == 15'd23039)
             state <= IDLE;
           else
-            state <= CHECK_CUT;
+            state <= CHECK;
         end
 
         default: state <= IDLE;

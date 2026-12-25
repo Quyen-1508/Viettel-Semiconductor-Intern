@@ -6,7 +6,7 @@ module cfar_Top_tb;
   logic [4:0] wr_data_i = 0;
   logic [6:0] alpha_i = 0;
   logic [79:0] d_mask_i = 0;
-  logic busy_o, done_o, detect_valid_o, detect_o;
+  logic processing_o, completed_o, detect_valid_o, detect_o;
   logic [14:0] rd_idx_o;
 
   logic [4:0] ace_values [0:23039];
@@ -26,8 +26,8 @@ module cfar_Top_tb;
     .start_i(start_i),
     .alpha_i(alpha_i),
     .d_mask_i(d_mask_i),
-    .busy_o(busy_o),
-    .done_o(done_o),
+    .processing_o(processing_o),
+    .completed_o(completed_o),
     .detect_valid_o(detect_valid_o),
     .rd_idx_o(rd_idx_o),
     .detect_o(detect_o)
@@ -82,7 +82,7 @@ module cfar_Top_tb;
       if (index != 23040)
         $fatal(1, "timeout: %s", folder);
       @(negedge clk_i);
-      if (done_o !== 1'b1 || busy_o !== 1'b0 || detect_valid_o !== 1'b0)
+      if (completed_o !== 1'b1 || processing_o !== 1'b0 || detect_valid_o !== 1'b0)
         $fatal(1, "done protocol");
       $display("PASS %s: %0d cells, %0d processing clocks", folder, index, cycles);
     end

@@ -12,7 +12,7 @@ module cfar_CutScan_tb;
   logic [6:0]  d_o;
   logic [14:0] rd_idx_o;
   logic        cut_valid_o;
-  logic        done_o;
+  logic        completed_o;
 
   cfar_CutScan dut (
     .clk_i(clk_i),
@@ -24,7 +24,7 @@ module cfar_CutScan_tb;
     .d_o(d_o),
     .rd_idx_o(rd_idx_o),
     .cut_valid_o(cut_valid_o),
-    .done_o(done_o)
+    .completed_o(completed_o)
   );
 
   // Generate clock
@@ -47,7 +47,7 @@ module cfar_CutScan_tb;
   task automatic check_cell(input int i, input logic [79:0] mask, input string what);
     begin
       if (rd_idx_o !== i[14:0] || r_o !== (i % 288) ||
-          d_o !== (i / 288) || done_o !== 1'b0)
+          d_o !== (i / 288) || completed_o !== 1'b0)
         $fatal(1, "%s: counter at cell %0d", what, i);
       if (cut_valid_o !== expected_valid(i, mask))
         $fatal(1, "%s: cut_valid at cell %0d (r=%0d d=%0d)", what, i, i % 288, i / 288);
@@ -76,14 +76,14 @@ module cfar_CutScan_tb;
       // Complete the last cell
       @(posedge clk_i);
       #1;
-      if (done_o !== 1'b1 || r_o !== 9'd287 ||
+      if (completed_o !== 1'b1 || r_o !== 9'd287 ||
           d_o !== 7'd79 || rd_idx_o !== 15'd23039 || cut_valid_o !== 1'b0)
         $fatal(1, "%s: DONE FAIL", what);
 
       // Stop: nothing moves after done
       @(posedge clk_i);
       #1;
-      if (done_o !== 1'b1 || r_o !== 9'd287 ||
+      if (completed_o !== 1'b1 || r_o !== 9'd287 ||
           d_o !== 7'd79 || rd_idx_o !== 15'd23039)
         $fatal(1, "%s: STOP FAIL", what);
 
@@ -104,7 +104,7 @@ module cfar_CutScan_tb;
       clear_i = 1;
       @(posedge clk_i);
       #1;
-      if (r_o !== '0 || d_o !== '0 || rd_idx_o !== '0 || done_o !== 1'b0)
+      if (r_o !== '0 || d_o !== '0 || rd_idx_o !== '0 || completed_o !== 1'b0)
         $fatal(1, "CLEAR FAIL");
       @(negedge clk_i);
       clear_i = 0;
@@ -124,7 +124,7 @@ module cfar_CutScan_tb;
     // Test 1: Reset
     @(posedge clk_i);
     #1;
-    if (r_o !== '0 || d_o !== '0 || rd_idx_o !== '0 || done_o !== '0)
+    if (r_o !== '0 || d_o !== '0 || rd_idx_o !== '0 || completed_o !== '0)
       $fatal(1, "RESET FAIL");
     if (cut_valid_o !== 1'b0)
       $fatal(1, "RESET cut_valid");
@@ -137,7 +137,7 @@ module cfar_CutScan_tb;
     repeat (3) begin
       @(posedge clk_i);
       #1;
-      if (r_o !== '0 || d_o !== '0 || rd_idx_o !== '0 || done_o !== '0)
+      if (r_o !== '0 || d_o !== '0 || rd_idx_o !== '0 || completed_o !== '0)
         $fatal(1, "HOLD FAIL");
     end
     $display("HOLD PASS");

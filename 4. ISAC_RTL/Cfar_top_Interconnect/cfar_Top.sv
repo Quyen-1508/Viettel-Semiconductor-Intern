@@ -19,8 +19,8 @@ module cfar_Top (
   input  logic [6:0]  alpha_i,
   input  logic [79:0] d_mask_i,
 
-  output logic        busy_o,
-  output logic        done_o,
+  output logic        processing_o,
+  output logic        completed_o,
   output logic        detect_valid_o,
   output logic [14:0] rd_idx_o,
   output logic        detect_o
@@ -28,7 +28,7 @@ module cfar_Top (
 
   logic [8:0]  r;
   logic        cut_valid;
-  logic        start, rd_en, rd_valid;
+  logic        rd_en, rd_valid;
   logic [14:0] rd_addr;
   logic [4:0]  ace_value;
   logic        sum_clear, sum_add, sum_sub;
@@ -36,15 +36,13 @@ module cfar_Top (
   logic [6:0]  alpha;
   logic [79:0] d_mask;
 
-  assign start = start_i && !busy_o;
-
   // Keep frame-level configuration stable for the complete processing run.
   always_ff @(posedge clk_i) begin
     if (!rst_n_i) begin
       alpha  <= '0;
       d_mask <= '0;
     end
-    else if (start) begin
+    else if (start_i && !processing_o) begin
       alpha  <= alpha_i;
       d_mask <= d_mask_i;
     end
@@ -53,7 +51,7 @@ module cfar_Top (
   ace_Memory u_memory (
     .clk_i(clk_i),
     .rst_n_i(rst_n_i),
-    .wr_en_i(wr_en_i && !busy_o && !start_i),
+    .wr_en_i(wr_en_i && !processing_o && !start_i),
     .wr_addr_i(wr_addr_i),
     .wr_data_i(wr_data_i),
     .rd_en_i(rd_en),
@@ -65,25 +63,25 @@ module cfar_Top (
   cfar_CutScan u_scan (
     .clk_i(clk_i),
     .rst_n_i(rst_n_i),
-    .clear_i(start),
+    .clear_i(start_i && !processing_o),
     .enable_i(detect_valid_o),
     .d_mask_i(d_mask),
     .r_o(r),
     .d_o(),
     .rd_idx_o(rd_idx_o),
     .cut_valid_o(cut_valid),
-    .done_o(done_o)
+    .completed_o(completed_o)
   );
 
   cfar_Control u_control (
     .clk_i(clk_i),
     .rst_n_i(rst_n_i),
-    .start_i(start),
+    .start_i(start_i && !processing_o),
     .r_i(r),
     .rd_idx_i(rd_idx_o),
     .cut_valid_i(cut_valid),
     .rd_valid_i(rd_valid),
-    .busy_o(busy_o),
+    .processing_o(processing_o),
     .rd_en_o(rd_en),
     .rd_addr_o(rd_addr),
     .sum_clear_o(sum_clear),
@@ -95,7 +93,7 @@ module cfar_Top (
   cfar_Sum u_sum (
     .clk_i(clk_i),
     .rst_n_i(rst_n_i),
-    .clear_i(sum_clear || start),
+    .clear_i(sum_clear || (start_i && !processing_o)),
     .add_i(sum_add),
     .sub_i(sum_sub),
     .ace_value_i(ace_value),
