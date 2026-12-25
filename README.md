@@ -1,6 +1,5 @@
 # Hệ thống tích hợp cảm nhận và truyền thông (ISAC) dựa trên chuẩn 3GPP
 
-**Đồ án tốt nghiệp | Đang thực hiện**
 
 ## 1. Giới thiệu
 
